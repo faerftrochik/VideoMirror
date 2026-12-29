@@ -1,19 +1,29 @@
+[English](README.md) | [Русский](README.ru.md)
+
 # Video Mirror — Flip & Invert
-Free Chromium extension for mirroring HTML5 videos and live streams. English and Russian UI. Version 1.2.0 beta.
 
-## Install / update
-1. Extract the ZIP to a permanent folder. Open `chrome://extensions` (Edge: `edge://extensions`), enable Developer mode, select **Load unpacked** and choose the folder containing `manifest.json`.
-2. Refresh video tabs that were already open when installing or updating.
-3. For manual updates, extract new files over the same folder (do not create a nested folder), then click the circular reload button on the extension card. Do not remove and reinstall the extension. The local update repository setting is retained; per-tab session effects may reset.
+Free Chromium extension for mirroring HTML5 videos and live streams. English / Russian interface. **Version 1.5.0 (beta)**.
 
-## Features
-- Horizontal / vertical flip and color inversion; per-tab state; Alt+Shift+M.
-- Protected areas: select a rectangle in the current video, then keep it at its original screen position, follow the mirrored position or click a custom destination. More than one rectangle may be selected. They are live overlays, not cut-outs: the underlying video is still visible outside the patch. Areas reset on page reload or when the target video is replaced.
-- Separate bottom-caption band: preserves the bottom 22% of the primary video in its original orientation/position (including background). Does not recognize text, move native captions, or track moving text. External HTML captions are normally not transformed by the basic effects.
-- Clear selected areas or reset all. Esc cancels selection. Protected areas are experimental: no guarantees for DRM, picture-in-picture, direct video-element fullscreen, nonstandard positioning or Canvas-only players. Prefer the normal player or container fullscreen. Multiple embedded frames are supported on a best-effort basis; selection chooses the largest visible video across accessible frames.
+[Downloads and releases](https://github.com/faerftrochik/VideoMirror/releases)
 
-## GitHub releases (maintainer)
-Before distributing, edit `config.js` and set `DEFAULT_REPOSITORY` to your own `OWNER/REPO` (no token). Users can also configure/disable this in the popup. Create a public GitHub release with a numeric tag matching manifest version, e.g. `v1.2.0`, mark it as a normal release (not draft or prerelease), and attach a ZIP with extension files. Update checks run at install/startup and every six hours, with manual check available. GitHub's latest endpoint excludes prereleases and drafts. For beta testing only, manually distribute the ZIP or publish a separate stable release when ready. A new release displays a popup message and a NEW badge where no per-tab badge overrides it. No silent installation or remote code execution. Store versions should use store-managed automatic updates.
+## Install and update
+1. Extract the ZIP to a permanent folder. Open `chrome://extensions` (Edge: `edge://extensions`; Yandex: `browser://extensions`), enable Developer mode and choose **Load unpacked**. Select the folder containing `manifest.json`.
+2. Refresh previously opened video tabs once.
+3. To update an existing unpacked installation, copy the new files into the same folder (do not nest folders), then click Reload on the extension card and refresh the video page. Do not remove the extension if you want to retain local settings. For a separate test installation, disable the old version first.
+
+## Use
+- Flip horizontally, vertically or invert colors using the popup. Alt+Shift+M toggles horizontal flip.
+- Click **Edit protected regions** to open a persistent panel on the video page. The panel can be moved to the opposite side using ↔. It is not a browser popup, so clicking the video will not close it.
+- **Manual:** draw as many regions as needed. Select a region and drag its eight handles to resize, or drag its outline to move. Choose a rectangle, ellipse, rounded rectangle or experimental text window (light/dark). The selected shape applies to the selected region and the next region; click Manual to deselect first if you only want to change the next shape.
+- **Find stable regions:** samples nine frames over about three seconds and adds suggestions directly to the editable set. Resize, move or delete them just like manual regions. Up to 32 areas per video; repeat scanning if necessary. Automatic detection is heuristic, not object recognition; false positives are possible. Manual editing does not require pixel readback.
+- Default placement follows mirroring while maintaining original orientation. Optional original/custom placement swaps non-overlapping patches rather than duplicating them. Overlapping moves fall back to mirrored placement; interactions between multiple overlapping regions may still produce artifacts. The true background under an embedded overlay cannot be recovered exactly.
+- **Save & close** applies the whole set and removes all editor controls. Cancel/Esc discards unsaved edits. During editing, the underlying mirrored video is shown without region effects so the source can be selected precisely. Guides can be hidden for non-active regions; the active region remains editable.
+- Experimental text windows recalculate a contrast mask roughly six times per second. They attempt to isolate light or dark glyphs; they are not OCR. False detections and approximate background repair are possible.
+
+Regions are page-local and reset on reload or replacement of the video element. Pixel readback can be blocked by some players. DRM, direct video-element fullscreen, PiP, Canvas-only players and unusual CSS geometry are not guaranteed. The editor chooses the largest accessible video across frames; prefer player-container fullscreen. The older click-to-select and lasso tools are not exposed in this version to simplify the editor.
+
+## Releases (maintainer)
+The update repository is configured in `config.js`. Create numeric tags matching the manifest, e.g. `v1.5.0`, and attach the ready-to-install ZIP. The latest release endpoint excludes drafts and prereleases. The checker runs at installation/startup and every six hours, with manual checks available. Clicking download opens the ZIP or release page; the browser does not silently install unpacked extensions. Store versions should use store-managed updates.
 
 ## Privacy and licensing
-See PRIVACY.md. No open-source license has been selected yet; publication of a repository does not by itself grant a general redistribution license. Maintainer should choose terms before release.
+See [PRIVACY.md](PRIVACY.md). No open-source license has been selected; publishing a repository does not grant general redistribution rights. The maintainer should choose terms explicitly permitting intended end-user use before public distribution. Desktop Edition is planned separately.

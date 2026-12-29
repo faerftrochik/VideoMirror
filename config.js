@@ -1,2 +1,2 @@
-// Maintainer: set this before publishing (e.g. "YourName/VideoMirror").
+// Official GitHub release repository. No token is required.
 const DEFAULT_REPOSITORY = 'faerftrochik/VideoMirror';

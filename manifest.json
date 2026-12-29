@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Video Mirror",
-  "version": "1.2.0",
+  "version": "1.5.0",
   "description": "__MSG_description__",
   "minimum_chrome_version": "119",
   "permissions": [
@@ -36,6 +36,8 @@
       "match_origin_as_fallback": true,
       "js": [
         "content.js",
+        "detector.js",
+        "textmask.js",
         "regions.js"
       ],
       "run_at": "document_start"

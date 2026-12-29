@@ -1,4 +1,31 @@
 # Changelog
+
+## 1.5.0 (beta)
+- Persistent in-page editor: batch drawing, eight resize handles, moving, deleting, one Save/Cancel.
+- Automatic proposals become ordinary editable drafts. More sensitive stable-edge search.
+- Default mirrored placement; non-overlapping fixed/custom placement swaps pixels instead of duplicating regions. Overlapping moves fall back to mirrored placement.
+- Text windows retained; old click picker and lasso not exposed.
+- Updated English and Russian documentation.
+
+## 1.4.1 beta
+- Clarify GitHub 404 when repository exists but has no stable release.
+- Show the installed manifest version immediately.
+- Add experimental light/dark text-only region masks and local background approximation.
+- Add Russian README with cross-links.
+
+# v1.4.0 beta
+- Editable automatic suggestions, source reselection, freehand lasso, and experimental click-based rectangular boundary picker.
+- Global/per-region placement buttons and mixed-state indication.
+- Up to ten automatic suggestions at higher sampling resolution; still heuristic.
+- Direct release ZIP download when an official attachment is available; manual replacement and reload still required.
+
+# 1.3.0 beta
+- Numbered region list, independent shape and placement editing, move/delete and focus.
+- Rectangle, ellipse, rounded rectangle and guide toggle with automatic hiding.
+- Experimental local fixed-region suggestions with manual confirmation.
+- Replaced misleading bottom-caption toggle with manual regions; configured official update repository.
+
+# Changelog
 ## 1.2.0 beta
 - Optional GitHub release checking, version status and manual download link.
 - Live protected rectangles: mirrored, original or custom placement.

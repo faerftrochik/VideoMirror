@@ -3,11 +3,7 @@
 <main><button class="mode" data-bit="1" aria-pressed="false"><span class="symbol">↔</span><span data-i18n="horizontal">Отразить по горизонтали</span><span class="switch"></span></button>
 <button class="mode" data-bit="2" aria-pressed="false"><span class="symbol">↕</span><span data-i18n="vertical">Отразить по вертикали</span><span class="switch"></span></button>
 <button class="mode" data-bit="4" aria-pressed="false"><span class="symbol">◐</span><span data-i18n="invert">Инверсия цветов</span><span class="switch"></span></button>
-<button id="reset" data-i18n="reset">Сбросить всё</button><details id="advanced"><summary data-i18n="advanced">Advanced</summary>
-<button class="mode" id="subtitle" aria-pressed="false"><span class="symbol">CC</span><span data-i18n="subtitleBand">Keep bottom text readable</span><span class="switch"></span></button>
-<small data-i18n="subtitleExplain"></small>
-<label for="placement" data-i18n="placement"></label><select id="placement"><option value="follow" data-i18n="follow"></option><option value="fixed" data-i18n="fixed"></option><option value="custom" data-i18n="custom"></option></select>
-<button id="pick" data-i18n="pick"></button><button id="clearRegions" data-i18n="clearRegions"></button><small id="regionStatus"></small></details>
-<details id="updates"><summary><span data-i18n="updates"></span> <span id="version"></span></summary><div id="updateStatus" role="status"></div><button id="downloadUpdate" hidden data-i18n="downloadUpdate"></button><button id="checkUpdate" data-i18n="checkUpdate"></button><label for="repo" data-i18n="repo"></label><input id="repo" placeholder="OWNER/REPO" spellcheck="false"><button id="saveRepo" data-i18n="saveRepo"></button></details></main>
+<button id="reset" data-i18n="reset">Сбросить всё</button><button id="openEditor" data-i18n="openEditor"></button><small id="regionStatus" role="status"></small>
+<details id="updates"><summary><span data-i18n="updates"></span> <span id="version"></span></summary><div id="updateStatus" role="status"></div><button id="downloadUpdate" hidden data-i18n="downloadUpdate"></button><small id="installHint" hidden data-i18n="installHint"></small><button id="checkUpdate" data-i18n="checkUpdate"></button><label for="repo" data-i18n="repo"></label><input id="repo" placeholder="OWNER/REPO" spellcheck="false"><button id="saveRepo" data-i18n="saveRepo"></button></details></main>
 <footer><span id="status" role="status" data-i18n="loading">Загрузка…</span><small data-i18n="hint">Alt + Shift + M — отражение ↔</small></footer>
 <script src="popup.js"></script></body></html>

@@ -54,13 +54,13 @@
     "message": "Area placement"
   },
   "follow": {
-    "message": "Follow mirrored position"
+    "message": "Follow mirror"
   },
   "fixed": {
-    "message": "Keep original position"
+    "message": "Original position"
   },
   "custom": {
-    "message": "Choose destination"
+    "message": "Custom position"
   },
   "pick": {
     "message": "Select area on video"
@@ -106,5 +106,134 @@
   },
   "upToDate": {
     "message": "You have the latest version."
+  },
+  "guides": {
+    "message": "Show guides"
+  },
+  "regionExplain": {
+    "message": "Select captions, webcams or any area manually. Guides appear while this section is open and briefly after editing."
+  },
+  "shape": {
+    "message": "Shape"
+  },
+  "rect": {
+    "message": "Rectangle"
+  },
+  "ellipse": {
+    "message": "Circle / ellipse"
+  },
+  "rounded": {
+    "message": "Rounded rectangle"
+  },
+  "regionCount": {
+    "message": "Regions:"
+  },
+  "followHint": {
+    "message": "Moves with the mirrored frame but keeps its original orientation."
+  },
+  "fixedHint": {
+    "message": "Stays at its position before mirroring; content is not flipped."
+  },
+  "customHint": {
+    "message": "Use Move to set a destination. The underlying source is not erased."
+  },
+  "focusRegion": {
+    "message": "Show"
+  },
+  "moveRegion": {
+    "message": "Move"
+  },
+  "deleteRegion": {
+    "message": "Delete"
+  },
+  "candidate": {
+    "message": "Suggested region"
+  },
+  "confirmRegion": {
+    "message": "Accept"
+  },
+  "dismissRegion": {
+    "message": "Dismiss"
+  },
+  "autoRegions": {
+    "message": "Find fixed regions (β)"
+  },
+  "autoExplain": {
+    "message": "Looks for stable edges in moving video locally. Does not recognize text or faces. Confirm suggestions."
+  },
+  "scanning": {
+    "message": "Analyzing several frames…"
+  },
+  "autoFound": {
+    "message": "Suggested regions:"
+  },
+  "autoEmpty": {
+    "message": "No stable regions found. Try a more dynamic scene or select manually."
+  },
+  "noRegion": {
+    "message": "Region no longer exists."
+  },
+  "regionLimit": {
+    "message": "Maximum 32 regions per page frame."
+  },
+  "playVideo": {
+    "message": "Play the video and try again."
+  },
+  "readBlocked": {
+    "message": "The player blocks pixel access. Use manual selection."
+  },
+  "scanFailed": {
+    "message": "Could not analyze this video."
+  },
+  "scanBusy": {
+    "message": "A scan is already running."
+  },
+  "lasso": {
+    "message": "Freehand lasso"
+  },
+  "lassoHint": {
+    "message": "Trace an area; release to close. Esc to cancel."
+  },
+  "smartPick": {
+    "message": "Smart border by click (β)"
+  },
+  "smartHint": {
+    "message": "Click inside an object with clear edges. Esc to cancel."
+  },
+  "smartMiss": {
+    "message": "No clear bounds. Click elsewhere or press Esc."
+  },
+  "allPlacement": {
+    "message": "Placement for all / new regions"
+  },
+  "mixedPlacement": {
+    "message": "Mixed placements. Choose for all or edit each region."
+  },
+  "redrawRegion": {
+    "message": "Reselect"
+  },
+  "downloadZip": {
+    "message": "Download ZIP"
+  },
+  "installHint": {
+    "message": "Extract ZIP into the existing extension folder and reload it on the extensions page. Automatic installation is unavailable."
+  },
+  "textLight": {
+    "message": "Text only — light (beta)"
+  },
+  "textDark": {
+    "message": "Text only — dark (beta)"
+  },
+  "textExplain": {
+    "message": "Text modes refresh a contrast mask locally. Best on high-contrast chat; background repair is approximate, not OCR."
+  },
+  "noRelease": {
+    "message": "Repository found. No stable releases have been published yet."
+  },
+  "textComplex": {
+    "message": "Too much contrast in this area. Try a smaller region or the other text mode."
+  },
+  "openEditor": {
+    "message": "Edit protected regions"
   }
 }

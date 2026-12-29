@@ -17,11 +17,13 @@ async function checkUpdates(force=false){
     if(!force && cache && Date.now()-cache.checkedAt<6*3600000)return {repo,version,configured:true,...cache,available:newer(cache.latest,version)};
     try{
       const res=await fetch(`https://api.github.com/repos/${repo}/releases/latest`,{headers:{Accept:'application/vnd.github+json'},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)});
+      if(res.status===404){const probe=await fetch(`https://api.github.com/repos/${repo}`,{headers:{Accept:'application/vnd.github+json'},credentials:'omit',signal:AbortSignal.timeout(10000)});if(probe.ok){const next={repo,checkedAt:Date.now(),noRelease:true,url:`https://github.com/${repo}/releases`};if((await updateState()).repo===repo){await chrome.storage.local.set({updateCache:next});await chrome.action.setBadgeText({text:''});}return {repo,version,configured:true,...next,available:false};}}
       if(!res.ok)throw Error(`GitHub HTTP ${res.status}`);
       const release=await res.json();
       if(!versionParts(release.tag_name))throw Error('Use numeric release tags: v1.2.0');
       const latest=release.tag_name, available=newer(latest,version);
-      const next={repo,latest,checkedAt:Date.now(),url:`https://github.com/${repo}/releases/latest`,error:null};
+      const zip=(release.assets||[]).find(a=>a.name===`VideoMirror-${latest}.zip`)||(release.assets||[]).find(a=>/^VideoMirror-.*\.zip$/i.test(a.name));const assetUrl=zip?.browser_download_url?.startsWith(`https://github.com/${repo}/releases/download/`)?zip.browser_download_url:null;
+      const next={repo,latest,assetUrl,checkedAt:Date.now(),url:`https://github.com/${repo}/releases/latest`,error:null};
       if((await updateState()).repo===repo){await chrome.storage.local.set({updateCache:next});await chrome.action.setBadgeText({text:available?'NEW':''});if(available)await chrome.action.setBadgeBackgroundColor({color:'#237a63'});}
       return {repo,version,configured:true,...next,available};
     }catch(e){const next={...cache,repo,checkedAt:Date.now(),error:String(e.message||e)};if((await updateState()).repo===repo)await chrome.storage.local.set({updateCache:next});return {repo,version,configured:true,...next,available:newer(next.latest,version)};}
