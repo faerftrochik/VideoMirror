@@ -1,0 +1,110 @@
+{
+  "description": {
+    "message": "Mirror and invert videos and live streams."
+  },
+  "shortcut": {
+    "message": "Mirror video horizontally"
+  },
+  "subtitle": {
+    "message": "Video in current tab"
+  },
+  "horizontal": {
+    "message": "Flip horizontally"
+  },
+  "vertical": {
+    "message": "Flip vertically"
+  },
+  "invert": {
+    "message": "Invert colors"
+  },
+  "reset": {
+    "message": "Reset all"
+  },
+  "loading": {
+    "message": "Loading…"
+  },
+  "hint": {
+    "message": "Alt + Shift + M — mirror ↔"
+  },
+  "enabled": {
+    "message": "Effects enabled"
+  },
+  "original": {
+    "message": "Original video"
+  },
+  "blocked": {
+    "message": "Cannot access this page."
+  },
+  "waiting": {
+    "message": "Waiting for video…"
+  },
+  "found": {
+    "message": "Videos found: "
+  },
+  "advanced": {
+    "message": "Protected areas"
+  },
+  "subtitleBand": {
+    "message": "Keep bottom text readable"
+  },
+  "subtitleExplain": {
+    "message": "Preserves the bottom 22% of the video, not individual letters."
+  },
+  "placement": {
+    "message": "Area placement"
+  },
+  "follow": {
+    "message": "Follow mirrored position"
+  },
+  "fixed": {
+    "message": "Keep original position"
+  },
+  "custom": {
+    "message": "Choose destination"
+  },
+  "pick": {
+    "message": "Select area on video"
+  },
+  "clearRegions": {
+    "message": "Clear selected areas"
+  },
+  "selectHint": {
+    "message": "Drag over an area of the video. Esc — cancel."
+  },
+  "destinationHint": {
+    "message": "Click the new center of the area. Esc — cancel."
+  },
+  "noVideo": {
+    "message": "No playable video found, or fullscreen video cannot be overlaid."
+  },
+  "regionsCleared": {
+    "message": "Areas cleared"
+  },
+  "updates": {
+    "message": "Updates"
+  },
+  "downloadUpdate": {
+    "message": "Open GitHub release"
+  },
+  "checkUpdate": {
+    "message": "Check for updates"
+  },
+  "repo": {
+    "message": "GitHub repository (owner/name)"
+  },
+  "saveRepo": {
+    "message": "Save repository"
+  },
+  "configureRepo": {
+    "message": "Enter the official repository to enable checks."
+  },
+  "updateError": {
+    "message": "Update check failed:"
+  },
+  "newVersion": {
+    "message": "New version:"
+  },
+  "upToDate": {
+    "message": "You have the latest version."
+  }
+}

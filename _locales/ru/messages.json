@@ -1,0 +1,110 @@
+{
+  "description": {
+    "message": "Отражение и инверсия видео и трансляций."
+  },
+  "shortcut": {
+    "message": "Отразить видео слева направо"
+  },
+  "subtitle": {
+    "message": "Видео в текущей вкладке"
+  },
+  "horizontal": {
+    "message": "Отразить по горизонтали"
+  },
+  "vertical": {
+    "message": "Отразить по вертикали"
+  },
+  "invert": {
+    "message": "Инверсия цветов"
+  },
+  "reset": {
+    "message": "Сбросить всё"
+  },
+  "loading": {
+    "message": "Загрузка…"
+  },
+  "hint": {
+    "message": "Alt + Shift + M — отражение ↔"
+  },
+  "enabled": {
+    "message": "Эффекты включены"
+  },
+  "original": {
+    "message": "Обычное изображение"
+  },
+  "blocked": {
+    "message": "Нет доступа к странице."
+  },
+  "waiting": {
+    "message": "Ожидание видео…"
+  },
+  "found": {
+    "message": "Найдено видео: "
+  },
+  "advanced": {
+    "message": "Защищённые области"
+  },
+  "subtitleBand": {
+    "message": "Не отражать нижние надписи"
+  },
+  "subtitleExplain": {
+    "message": "Сохраняет нижние 22% кадра, а не отдельные буквы."
+  },
+  "placement": {
+    "message": "Расположение области"
+  },
+  "follow": {
+    "message": "Перенести при отражении"
+  },
+  "fixed": {
+    "message": "Оставить на месте"
+  },
+  "custom": {
+    "message": "Выбрать новое место"
+  },
+  "pick": {
+    "message": "Выделить область на видео"
+  },
+  "clearRegions": {
+    "message": "Очистить выбранные области"
+  },
+  "selectHint": {
+    "message": "Выдели область на видео мышью. Esc — отмена."
+  },
+  "destinationHint": {
+    "message": "Нажми на новый центр области. Esc — отмена."
+  },
+  "noVideo": {
+    "message": "Видео не найдено или полноэкранный плеер не поддерживает наложение."
+  },
+  "regionsCleared": {
+    "message": "Области очищены"
+  },
+  "updates": {
+    "message": "Обновления"
+  },
+  "downloadUpdate": {
+    "message": "Открыть релиз на GitHub"
+  },
+  "checkUpdate": {
+    "message": "Проверить обновления"
+  },
+  "repo": {
+    "message": "Репозиторий GitHub (владелец/название)"
+  },
+  "saveRepo": {
+    "message": "Сохранить репозиторий"
+  },
+  "configureRepo": {
+    "message": "Укажи официальный репозиторий для проверки обновлений."
+  },
+  "updateError": {
+    "message": "Не удалось проверить обновления:"
+  },
+  "newVersion": {
+    "message": "Доступна новая версия:"
+  },
+  "upToDate": {
+    "message": "Установлена актуальная версия."
+  }
+}
