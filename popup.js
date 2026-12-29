@@ -32,7 +32,7 @@ reset.addEventListener('click',async()=>{await change(0);if(tabId!==undefined){a
     tabId=tab.id;
     const result=await chrome.runtime.sendMessage({type:'get',tabId});
     if (!result || result.error) throw new Error(result?.error || 'Нет ответа');
-    mode=result.mode; busy=false; render();
+    mode=result.mode; busy=false; render();regionStatus();
   } catch(e) { render('Ошибка: '+e.message); }
 })();
 
@@ -45,3 +45,5 @@ $('#checkUpdate').addEventListener('click',()=>updateRequest('update-check'));
 $('#saveRepo').addEventListener('click',()=>updateRequest('update-repo',{repo:$('#repo').value}));
 $('#downloadUpdate').addEventListener('click',()=>{if(releaseUrl.startsWith('https://github.com/'))chrome.tabs.create({url:releaseUrl});});
 updateRequest('update-state');
+
+async function regionStatus(){try{const r=await chrome.runtime.sendMessage({type:'region-status',tabId});const warnings=[];if(r?.warnings?.length)warnings.push(t('regionConflict'));const errors=new Set((r?.regions||[]).map(x=>x.textError));if(errors.has('READ_BLOCKED'))warnings.push(t('readBlocked'));if(errors.has('TEXT_COMPLEX'))warnings.push(t('textComplex'));if(errors.has('NO_TEXT'))warnings.push(t('noText'));$('#regionStatus').textContent=warnings.join(' · ');}catch{}}

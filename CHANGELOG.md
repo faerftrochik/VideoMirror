@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1 (beta)
+- Shape/type changes apply only to the selected region. New regions start as rectangles.
+- Resolve multi-region conflicts before rendering; warn about skipped overlapping sources and conflicting moves.
+- Text windows default to original position; improve contrast mask sampling and reject broad components.
+- Show a mask snapshot and pixel-readback diagnostics in the editor; report text/placement problems in the popup.
+
 ## 1.5.0 (beta)
 - Persistent in-page editor: batch drawing, eight resize handles, moving, deleting, one Save/Cancel.
 - Automatic proposals become ordinary editable drafts. More sensitive stable-edge search.

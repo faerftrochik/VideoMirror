@@ -43,11 +43,12 @@ async function regionFrames(id) {
 }
 async function sendRegion(id,frameId,msg){try{return await chrome.tabs.sendMessage(id,msg,{frameId});}catch{return null;}}
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
- if(sender.tab||!['region-editor','region-clear'].includes(msg?.type))return;
+ if(sender.tab||!['region-editor','region-clear','region-status'].includes(msg?.type))return;
  const id=msg.tabId;if(!Number.isInteger(id)){reply({error:'Invalid tab'});return;}
  (async()=>{const frames=await regionFrames(id);
  if(msg.type==='region-clear'){await Promise.all(frames.map(f=>sendRegion(id,f,{type:'region-clear-local'})));return {ok:true};}
  const info=await Promise.all(frames.map(async frameId=>({frameId,...await sendRegion(id,frameId,{type:'region-probe'})})));
+ if(msg.type==='region-status')return {regions:info.flatMap(f=>f.regions||[]),warnings:info.flatMap(f=>f.warnings||[])};
  const best=info.filter(f=>f.area>0).sort((a,b)=>b.area-a.area)[0];if(!best)return {error:'NO_VIDEO'};
  return await sendRegion(id,best.frameId,{type:'region-editor-local'})||{error:'NO_VIDEO'};
  })().then(reply,e=>reply({error:e.message}));return true;

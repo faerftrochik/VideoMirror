@@ -235,5 +235,11 @@
   },
   "openEditor": {
     "message": "Edit protected regions"
+  },
+  "regionConflict": {
+    "message": "Region conflict: check placement in the editor."
+  },
+  "noText": {
+    "message": "No contrasting text detected. Try the other polarity or a smaller region."
   }
 }
