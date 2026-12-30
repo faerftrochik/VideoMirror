@@ -1,3 +1,8 @@
+# v1.5.2 (beta)
+- Per-region shape, placement and changing-text menus; optional bulk controls.
+- Color-independent experimental RGB contrast mask with separate repair mask and frame-aware refresh.
+- Clear cancels pending automatic scans.
+
 # Changelog
 
 ## 1.5.1 (beta)
