@@ -59,40 +59,48 @@
   }
   return {plan,warnings};
  }
- // Fill the old mirrored footprint from its immediate surroundings, not from
- // the destination. Canvas-only extrapolation works even when readback is blocked.
- let fillCanvas,fadeCanvas;
- function scratch(which,w,h){let cv=which==='fill'?fillCanvas:fadeCanvas;if(!cv){cv=document.createElement('canvas');if(which==='fill')fillCanvas=cv;else fadeCanvas=cv;}if(cv.width!==w)cv.width=w;if(cv.height!==h)cv.height=h;return cv;}
- function fillOld(c,v,g,r,a){
+ // Low-frequency inpainting from a two-dimensional neighborhood. Never stretch
+ // a thin row/column across the footprint. Hidden background is unknowable.
+ let fillCanvas, sampleCanvas;
+ function scratch(which,w,h){let cv=which==='fill'?fillCanvas:sampleCanvas;if(!cv){cv=document.createElement('canvas');if(which==='fill')fillCanvas=cv;else sampleCanvas=cv;}if(cv.width!==w)cv.width=w;if(cv.height!==h)cv.height=h;return cv;}
+ function fillOld(c,v,g,r,a,protectedRegions=[]){
   const sw=g.sw,sh=g.sh,x=r.x*sw,y=r.y*sh,rw=r.w*sw,rh=r.h*sh;
-  const w=Math.max(2,Math.min(384,Math.ceil(rw))),h=Math.max(2,Math.min(384,Math.ceil(rh)));
-  const fill=scratch('fill',w,h),tmp=scratch('fade',w,h),fc=fill.getContext('2d'),tc=tmp.getContext('2d');
-  const strip=Math.max(1,Math.min(5,rw*.025,rh*.025));
-  const sides=[];
-  if(x>=1)sides.push({rect:[Math.max(0,x-strip),y,Math.min(strip,x),rh],axis:'x',reverse:false});
-  if(x+rw<=sw-1)sides.push({rect:[x+rw,y,Math.min(strip,sw-x-rw),rh],axis:'x',reverse:true});
-  if(y>=1)sides.push({rect:[x,Math.max(0,y-strip),rw,Math.min(strip,y)],axis:'y',reverse:false});
-  if(y+rh<=sh-1)sides.push({rect:[x,y+rh,rw,Math.min(strip,sh-y-rh)],axis:'y',reverse:true});
-  if(!sides.length)return;
-  fc.clearRect(0,0,w,h);let drawn=0;
-  for(const side of sides){tc.globalCompositeOperation='source-over';tc.clearRect(0,0,w,h);
-   try{tc.drawImage(v,...side.rect,0,0,w,h);}catch{continue;}
-   if(drawn){const horizontal=side.axis==='x',gradient=tc.createLinearGradient(0,0,horizontal?w:0,horizontal?0:h);
-    gradient.addColorStop(0,side.reverse?'transparent':'#000');gradient.addColorStop(1,side.reverse?'#000':'transparent');
-    tc.globalCompositeOperation='destination-in';tc.fillStyle=gradient;tc.fillRect(0,0,w,h);tc.globalCompositeOperation='source-over';
+  const pad=Math.max(12,Math.min(96,Math.max(rw,rh)*.22));
+  const sx=Math.max(0,x-pad),sy=Math.max(0,y-pad),ex=Math.min(sw,x+rw+pad),ey=Math.min(sh,y+rh+pad),ww=ex-sx,hh=ey-sy;
+  const scale=Math.min(1,80/Math.max(ww,hh)),w=Math.max(3,Math.round(ww*scale)),h=Math.max(3,Math.round(hh*scale));
+  const fill=scratch('fill',w,h),sample=scratch('sample',w,h),fc=fill.getContext('2d'),sc=sample.getContext('2d',{willReadFrequently:true});
+  const old=bounds(g,a),m=mode();let readable=false;
+  try{
+   sc.clearRect(0,0,w,h);sc.drawImage(v,sx,sy,ww,hh,0,0,w,h);
+   const image=sc.getImageData(0,0,w,h),d=image.data,n=w*h,unknown=new Uint8Array(n),rgb=new Float32Array(n*3),dist=new Int32Array(n),queue=new Int32Array(n);let head=0,tail=0;
+   const blocked=protectedRegions.length?protectedRegions:[r];
+   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=j*w+i,px=(sx+(i+.5)*ww/w)/sw,py=(sy+(j+.5)*hh/h)/sh;
+    unknown[k]=blocked.some(b=>px>=b.x-ww/w/sw&&px<=b.x+b.w+ww/w/sw&&py>=b.y-hh/h/sh&&py<=b.y+b.h+hh/h/sh)?1:0;
+    if(!unknown[k]){queue[tail++]=k;dist[k]=0;for(let ch=0;ch<3;ch++)rgb[k*3+ch]=d[k*4+ch];}else dist[k]=-1;
    }
-   fc.drawImage(tmp,0,0);drawn++;
+   if(tail){
+    const visit=(from,to)=>{if(dist[to]>=0)return;dist[to]=dist[from]+1;for(let ch=0;ch<3;ch++)rgb[to*3+ch]=rgb[from*3+ch];queue[tail++]=to;};
+    while(head<tail){const k=queue[head++],i=k%w,j=k/w|0;if(i)visit(k,k-1);if(i+1<w)visit(k,k+1);if(j)visit(k,k-w);if(j+1<h)visit(k,k+w);}
+    // Relax the interior against known pixels, suppressing directional bands.
+    for(let iter=0;iter<48;iter++)for(let parity=0;parity<2;parity++)for(let j=0;j<h;j++)for(let i=(j+parity)&1;i<w;i+=2){const k=j*w+i;if(!unknown[k])continue;let count=0,s0=0,s1=0,s2=0;
+     const add=q=>{count++;s0+=rgb[q*3];s1+=rgb[q*3+1];s2+=rgb[q*3+2];};if(i)add(k-1);if(i+1<w)add(k+1);if(j)add(k-w);if(j+1<h)add(k+w);if(count){rgb[k*3]=s0/count;rgb[k*3+1]=s1/count;rgb[k*3+2]=s2/count;}}
+    for(let k=0;k<n;k++){for(let ch=0;ch<3;ch++)d[k*4+ch]=rgb[k*3+ch];d[k*4+3]=255;}fc.putImageData(image,0,0);readable=true;
+   }
+  }catch{ // A tainted canvas remains tainted until reset, even after clearRect.
+   sample.width=w;
   }
-  if(!drawn)return;
-  const old=bounds(g,a),m=mode();c.save();clipVideo(c,g);path(c,old,r.shape);c.clip();
-  c.translate(old.x+(m&1?old.w:0),old.y+(m&2?old.h:0));c.scale(m&1?-1:1,m&2?-1:1);if(m&4)c.filter='invert(1)';c.drawImage(fill,0,0,old.w,old.h);c.restore();
+  c.save();clipVideo(c,g);path(c,old,r.shape);c.clip();c.translate(old.x+(m&1?old.w:0),old.y+(m&2?old.h:0));c.scale(m&1?-1:1,m&2?-1:1);if(m&4)c.filter='invert(1)';
+  if(readable){c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(fill,(x-sx)*w/ww,(y-sy)*h/hh,rw*w/ww,rh*h/hh,0,0,old.w,old.h);}
+  else{ // No safe pixel read: use neutral fill, not a duplicated or streaked frame.
+   c.fillStyle='#181818';c.fillRect(0,0,old.w,old.h);
+  }c.restore();
  }
  function drawRegions(c,v,g,plan){
   // Repair all old footprints first. Then paint all protected regions, so a
   // repair cannot erase a different region's final destination.
   for(const p of plan){const {r,a,b}=p;p.text=isText(r)?globalThis.__vmTextMask?.prepare(v,g,r,mode()):null;
    if(p.text?.ok){globalThis.__vmTextMask.paint(c,g,r,bounds(g,b),mode(),p.text,'repair');}
-   else if(!same(a,b))fillOld(c,v,g,r,a);
+   else if(!same(a,b))fillOld(c,v,g,r,a,plan.map(p=>p.r));
   }
   for(const {r,b,text} of plan){const target=bounds(g,b);if(text?.ok)globalThis.__vmTextMask.paint(c,g,r,target,mode(),text,'glyph');else patch(c,v,g,r,target);}
  }
@@ -144,7 +152,7 @@
  }
  function textInfo(e){const r=selected(e);e.textMsg.hidden=!isText(r);e.maskPreview.hidden=true;if(e.textMsg.hidden)return;
   const g=geometry(e.v);if(!g)return;const result=globalThis.__vmTextMask?.inspect(e.v,g,r);if(result?.glyph&&!result.error){e.maskPreview.width=result.w;e.maskPreview.height=result.h;e.maskPreview.getContext('2d').putImageData(new ImageData(result.glyph,result.w,result.h),0,0);e.maskPreview.hidden=false;}
-  e.textMsg.textContent=result?.error==='READ_BLOCKED'?L('Плеер запрещает чтение пикселей. Будет показана обычная область.','Pixel readback blocked. Falling back to a normal region.'):result?.error==='TEXT_COMPLEX'?L('Слишком много деталей. Будет показана обычная область. Уменьши выделение.','Too much detail. Falling back to a normal region. Select a smaller area.'):result?.error==='NO_TEXT'?L('Контрастный текст не найден. Будет показана обычная область.','No contrast text found. Falling back to a normal region.'):result?L('Маска: ','Mask: ')+(result.coverage*100).toFixed(1)+'% '+L('пикселей. Это не OCR.','of pixels. Not OCR.'):'';
+  e.textMsg.textContent=result?.error==='READ_BLOCKED'?L('Плеер запрещает чтение пикселей. Будет показана обычная область.','Pixel readback blocked. Falling back to a normal region.'):result?.error==='TEXT_COMPLEX'?L('Слишком много деталей. Будет показана обычная область. Уменьши выделение.','Too much detail. Falling back to a normal region. Select a smaller area.'):result?.error==='NO_TEXT'?L('Контрастный текст не найден. Кадр пока не меняется.','No contrast text found. Frame stays unchanged for now.'):result?L('Маска: ','Mask: ')+(result.coverage*100).toFixed(1)+'% '+L('пикселей. Это не OCR.','of pixels. Not OCR.'):'';
  }
  function setProperty(r,key,value){
   if(key==='shape'&&shapes.includes(value))r.shape=value;

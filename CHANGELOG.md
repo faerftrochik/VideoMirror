@@ -1,3 +1,8 @@
+## 1.5.4 (beta)
+- Replace stretched edge strips with low-resolution 2D background inpainting; neutral fill when pixel readback is blocked.
+- Detect narrow RGB strokes on textured backgrounds; leave empty text masks untouched.
+- Keep editor and flat-background text workflow unchanged.
+
 # v1.5.3 (beta)
 - Replace patch swapping with local edge extrapolation; repair all source footprints before drawing protected regions.
 - Detect flat-background RGB chat separately. When mask unavailable, show live normal region with diagnostics instead of silently omitting text.
