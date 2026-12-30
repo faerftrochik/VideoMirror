@@ -1,3 +1,8 @@
+# v1.5.3 (beta)
+- Replace patch swapping with local edge extrapolation; repair all source footprints before drawing protected regions.
+- Detect flat-background RGB chat separately. When mask unavailable, show live normal region with diagnostics instead of silently omitting text.
+- Keep compact editor controls unchanged.
+
 # v1.5.2 (beta)
 - Per-region shape, placement and changing-text menus; optional bulk controls.
 - Color-independent experimental RGB contrast mask with separate repair mask and frame-aware refresh.

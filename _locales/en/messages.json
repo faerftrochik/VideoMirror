@@ -180,7 +180,7 @@
     "message": "Play the video and try again."
   },
   "readBlocked": {
-    "message": "The player blocks pixel access. Use manual selection."
+    "message": "Pixel readback blocked: showing text as a normal region."
   },
   "scanFailed": {
     "message": "Could not analyze this video."
@@ -231,7 +231,7 @@
     "message": "Repository found. No stable releases have been published yet."
   },
   "textComplex": {
-    "message": "Too much contrast in this area. Try a smaller region or the other text mode."
+    "message": "Complex background: showing text as a normal region."
   },
   "openEditor": {
     "message": "Edit protected regions"
@@ -240,6 +240,6 @@
     "message": "Region conflict: check placement in the editor."
   },
   "noText": {
-    "message": "No contrasting text detected. Try the other polarity or a smaller region."
+    "message": "Mask not found: showing a normal region."
   }
 }

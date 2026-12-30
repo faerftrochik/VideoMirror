@@ -1,7 +1,24 @@
 (() => {
  if(globalThis.__vmTextMask)return;
  // Contrast mask, not OCR. Only selected pixels are drawn or repaired.
+ // A chat on a flat background needs a different detector: broad, connected
+ // runs of glyphs can be rejected by the generic component filter. Find a
+ // dominant RGB background first and keep all sufficiently different colors.
+ function flatMask(rgba,w,h,shape){
+  const n=w*h,bins=new Uint32Array(4096);let total=0;
+  const inside=(x,y)=>{const a=Math.abs((x+.5)/w-.5)*2,b=Math.abs((y+.5)/h-.5)*2;if(shape==='ellipse')return a*a+b*b<=1;if(shape==='rounded'){const r=Math.min(w,h)*.18,dx=Math.max(0,Math.abs(x+.5-w/2)-(w/2-r)),dy=Math.max(0,Math.abs(y+.5-h/2)-(h/2-r));return dx*dx+dy*dy<=r*r;}return true;};
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!inside(x,y))continue;const k=(y*w+x)*4;bins[(rgba[k]>>4)*256+(rgba[k+1]>>4)*16+(rgba[k+2]>>4)]++;total++;}
+  let peak=0;for(let i=1;i<bins.length;i++)if(bins[i]>bins[peak])peak=i;if(!total||bins[peak]<total*.35)return null;
+  const seed=[(peak>>8)*16+8,((peak>>4)&15)*16+8,(peak&15)*16+8],bg=[0,0,0];let count=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!inside(x,y))continue;const k=(y*w+x)*4;if(Math.max(Math.abs(seed[0]-rgba[k]),Math.abs(seed[1]-rgba[k+1]),Math.abs(seed[2]-rgba[k+2]))<=22){for(let ch=0;ch<3;ch++)bg[ch]+=rgba[k+ch];count++;}}
+  if(count<total*.62)return null;for(let ch=0;ch<3;ch++)bg[ch]/=count;
+  const mask=new Uint8Array(n),glyph=new Uint8ClampedArray(n*4),repair=new Uint8ClampedArray(n*4),rm=new Uint8Array(n);let foreground=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!inside(x,y))continue;const i=y*w+x,k=i*4;if(Math.max(Math.abs(rgba[k]-bg[0]),Math.abs(rgba[k+1]-bg[1]),Math.abs(rgba[k+2]-bg[2]))<20)continue;mask[i]=1;foreground++;glyph.set(rgba.subarray(k,k+3),k);glyph[k+3]=255;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx>=0&&xx<w&&yy>=0&&yy<h&&inside(xx,yy))rm[yy*w+xx]=1;}}
+  for(let i=0;i<n;i++)if(rm[i]){repair.set(bg,i*4);repair[i*4+3]=255;}
+  return {mask,glyph,repair,rejected:false,coverage:foreground/n,flat:true};
+ }
  function extract(rgba,w,h,shape='rect'){
+  const flat=flatMask(rgba,w,h,shape);if(flat)return flat;
   const n=w*h,stride=w+1,core=new Uint8Array(n),mask=new Uint8Array(n),repairMask=new Uint8Array(n);
   const channels=[0,1,2].map(()=>new Uint32Array((w+1)*(h+1)));
   for(let y=0;y<h;y++){const sums=[0,0,0];for(let x=0;x<w;x++){const k=(y*w+x)*4;for(let ch=0;ch<3;ch++){sums[ch]+=rgba[k+ch];channels[ch][(y+1)*stride+x+1]=channels[ch][y*stride+x+1]+sums[ch];}}}
@@ -32,11 +49,11 @@
  function canvas(w,h,read=false){const cv=document.createElement('canvas');cv.width=w;cv.height=h;return {cv,ctx:cv.getContext('2d',{willReadFrequently:read})};}
  function dimensions(g,r){const sw=r.w*g.sw,sh=r.h*g.sh,ratio=Math.min(1,960/sw,480/sh,Math.sqrt(100000/(sw*sh)));return {sw,sh,w:Math.max(1,Math.round(sw*ratio)),h:Math.max(1,Math.round(sh*ratio))};}
  function inspect(v,g,r){
-  try{const {sw,sh,w,h}=dimensions(g,r),input=canvas(w,h,true);input.ctx.drawImage(v,r.x*g.sw,r.y*g.sh,sw,sh,0,0,w,h);const m=extract(input.ctx.getImageData(0,0,w,h).data,w,h,r.shape);return {coverage:m.coverage,error:m.rejected?'TEXT_COMPLEX':m.coverage<.001?'NO_TEXT':null,w,h,glyph:m.glyph};}catch{return {error:'READ_BLOCKED'};}
+  try{const {sw,sh,w,h}=dimensions(g,r),input=canvas(w,h,true);input.ctx.drawImage(v,r.x*g.sw,r.y*g.sh,sw,sh,0,0,w,h);const m=extract(input.ctx.getImageData(0,0,w,h).data,w,h,r.shape);return {coverage:m.coverage,error:m.rejected?'TEXT_COMPLEX':m.coverage<.001&&!m.flat?'NO_TEXT':null,w,h,glyph:m.glyph};}catch{return {error:'READ_BLOCKED'};}
  }
- function draw(c,v,g,r,b,mode){
+ function prepare(v,g,r,mode){
   const now=performance.now();let cache=r.textCache;
-  if(cache?.error&&now-cache.time<1000)return;
+  if(cache?.error&&now-cache.time<1000)return {ok:false};
   if(!cache||cache.error||cache.frame!==v.currentTime||cache.mode!==mode){
    const {sw,sh,w,h}=dimensions(g,r);
    try{
@@ -44,16 +61,19 @@
     const ctx=cache.input.ctx;ctx.drawImage(v,r.x*g.sw,r.y*g.sh,sw,sh,0,0,w,h);
     const m=extract(ctx.getImageData(0,0,w,h).data,w,h,r.shape);
     cache.glyph.ctx.putImageData(new ImageData(m.glyph,w,h),0,0);cache.repair.ctx.putImageData(new ImageData(m.repair,w,h),0,0);
-    cache.time=now;cache.frame=v.currentTime;cache.mode=mode;cache.error=null;r.textCache=cache;r.textError=m.rejected?'TEXT_COMPLEX':m.coverage<.001?'NO_TEXT':null;
-   }catch(e){r.textError='READ_BLOCKED';r.textCache={time:now,frame:v.currentTime,mode,error:true};return;}
+    cache.time=now;cache.frame=v.currentTime;cache.mode=mode;cache.error=null;r.textCache=cache;r.textError=m.rejected?'TEXT_COMPLEX':m.coverage<.001&&!m.flat?'NO_TEXT':null;cache.ok=!r.textError;
+   }catch(e){r.textError='READ_BLOCKED';r.textCache={time:now,frame:v.currentTime,mode,error:true};return {ok:false};}
   }
-  if(!cache||cache.error)return;
+  return cache&&!cache.error?cache:{ok:false};
+ }
+ function paint(c,g,r,b,mode,cache,phase){
+  if(!cache?.ok)return;
   // Remove only the mirrored glyph footprint using local background estimates;
   // then place the upright glyphs at the requested destination.
   c.save();c.beginPath();c.rect(g.clip.left,g.clip.top,g.clip.width,g.clip.height);c.clip();
   const mx=g.x+(mode&1?1-r.x-r.w:r.x)*g.w,my=g.y+(mode&2?1-r.y-r.h:r.y)*g.h;
-  c.save();c.translate(mx+(mode&1?b.w:0),my+(mode&2?b.h:0));c.scale(mode&1?-1:1,mode&2?-1:1);if(mode&4)c.filter='invert(1)';c.drawImage(cache.repair.cv,0,0,b.w,b.h);c.restore();
-  c.drawImage(cache.glyph.cv,b.x,b.y,b.w,b.h);c.restore();
+  if(phase==='repair'){c.save();c.translate(mx+(mode&1?b.w:0),my+(mode&2?b.h:0));c.scale(mode&1?-1:1,mode&2?-1:1);if(mode&4)c.filter='invert(1)';c.drawImage(cache.repair.cv,0,0,b.w,b.h);c.restore();}
+  if(phase==='glyph')c.drawImage(cache.glyph.cv,b.x,b.y,b.w,b.h);c.restore();
  }
- globalThis.__vmTextMask={extract,draw,inspect};
+ globalThis.__vmTextMask={extract,prepare,paint,inspect};
 })();

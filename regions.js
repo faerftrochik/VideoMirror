@@ -36,41 +36,65 @@
  function bounds(g,r){return {x:g.x+r.x*g.w,y:g.y+r.y*g.h,w:r.w*g.w,h:r.h*g.h};}
  function path(c,b,shape,points){c.beginPath();if(shape==='lasso'&&points?.length>=3){points.forEach((p,i)=>{const x=b.x+p.x*b.w,y=b.y+p.y*b.h;if(i)c.lineTo(x,y);else c.moveTo(x,y);});c.closePath();}else if(shape==='ellipse')c.ellipse(b.x+b.w/2,b.y+b.h/2,b.w/2,b.h/2,0,0,Math.PI*2);else if(shape==='rounded')c.roundRect(b.x,b.y,b.w,b.h,Math.min(b.w,b.h)*.18);else c.rect(b.x,b.y,b.w,b.h);}
  function clipVideo(c,g){c.beginPath();c.rect(g.clip.left,g.clip.top,g.clip.width,g.clip.height);c.clip();}
- function patch(c,v,g,r,b){if(isText(r)){globalThis.__vmTextMask?.draw(c,v,g,r,b,mode());return;}c.save();clipVideo(c,g);path(c,b,r.shape,r.points);c.clip();try{c.drawImage(v,r.x*g.sw,r.y*g.sh,r.w*g.sw,r.h*g.sh,b.x,b.y,b.w,b.h);}catch{}c.restore();}
+ function patch(c,v,g,r,b){c.save();clipVideo(c,g);path(c,b,r.shape,r.points);c.clip();try{c.drawImage(v,r.x*g.sw,r.y*g.sh,r.w*g.sw,r.h*g.sh,b.x,b.y,b.w,b.h);}catch{}c.restore();}
  // Source coordinates are normalized, independent of orientation or viewport size.
  function sourceDisplay(r,m=mode()){return {x:m&1?1-r.x-r.w:r.x,y:m&2?1-r.y-r.h:r.y,w:r.w,h:r.h};}
  function originalCoords(b,m=mode()){return {x:m&1?1-b.x-b.w:b.x,y:m&2?1-b.y-b.h:b.y,w:b.w,h:b.h};}
  function overlaps(a,b){return a.x<b.x+b.w-1e-6&&b.x<a.x+a.w-1e-6&&a.y<b.y+b.h-1e-6&&b.y<a.y+a.h-1e-6;}
  function same(a,b){return Math.abs(a.x-b.x)<1e-6&&Math.abs(a.y-b.y)<1e-6;}
- function effectiveDestination(r,m=mode()){
-  const a=sourceDisplay(r,m),b=destination(r,m);
-  // Partially overlapping moves cannot be swapped without corrupting the selected pixels.
-  if(!same(a,b)&&overlaps(a,b)&&!isText(r))return a;
-  return b;
- }
- // Resolve all source and destination rectangles before rendering. An earlier
- // source takes priority; a move never paints over another protected source/target.
+ function effectiveDestination(r,m=mode()){return destination(r,m);}
+ // First resolve final destination conflicts. Source footprints are repaired
+ // before any protected patch is drawn, so a valid destination may cross a source.
  function renderPlan(input,m=mode()){
-  const plan=[], warnings=[];
-  for(const r of input){const a=sourceDisplay(r,m);if(plan.some(p=>overlaps(p.a,a))){warnings.push({id:r.id,kind:'source'});continue;}plan.push({r,a,b:a});}
-  for(const p of plan){const wanted=destination(p.r,m);if(same(p.a,wanted))continue;
-   if((!isText(p.r)&&overlaps(p.a,wanted))||plan.some(q=>q!==p&&(overlaps(q.a,wanted)||overlaps(q.b,wanted)))){warnings.push({id:p.r.id,kind:'move'});continue;}
-   p.b=wanted;
+  const plan=[],warnings=[];
+  for(const r of input){const a=sourceDisplay(r,m);if(plan.some(p=>overlaps(p.a,a))){warnings.push({id:r.id,kind:'source'});continue;}plan.push({r,a,b:destination(r,m)});}
+  // Reverting a conflicting move can introduce another conflict. Repeat until
+  // no collision remains; each iteration reverts at least one move.
+  for(let changed=true;changed;){changed=false;
+   outer:for(let i=0;i<plan.length;i++)for(let j=i+1;j<plan.length;j++){
+    const p=plan[i],q=plan[j];if(!overlaps(p.b,q.b))continue;
+    const loser=!same(q.a,q.b)?q:!same(p.a,p.b)?p:null;
+    if(loser){loser.b=loser.a;warnings.push({id:loser.r.id,kind:'move'});changed=true;break outer;}
+   }
   }
   return {plan,warnings};
  }
- function drawPatch(c,r,g,a,b){
-  const v=r.video,target=bounds(g,b);
-  if(!same(a,b)&&!isText(r)){
-   // Exchange the destination's mirrored patch with the source footprint, rather than duplicate it.
-   const src=originalCoords(b),old=bounds(g,a),m=mode();
-   c.save();clipVideo(c,g);path(c,old,r.shape);c.clip();
-   c.translate(old.x+(m&1?old.w:0),old.y+(m&2?old.h:0));c.scale(m&1?-1:1,m&2?-1:1);
-   if(m&4)c.filter='invert(1)';
-   try{c.drawImage(v,src.x*g.sw,src.y*g.sh,src.w*g.sw,src.h*g.sh,0,0,old.w,old.h);}catch{}
-   c.restore();
+ // Fill the old mirrored footprint from its immediate surroundings, not from
+ // the destination. Canvas-only extrapolation works even when readback is blocked.
+ let fillCanvas,fadeCanvas;
+ function scratch(which,w,h){let cv=which==='fill'?fillCanvas:fadeCanvas;if(!cv){cv=document.createElement('canvas');if(which==='fill')fillCanvas=cv;else fadeCanvas=cv;}if(cv.width!==w)cv.width=w;if(cv.height!==h)cv.height=h;return cv;}
+ function fillOld(c,v,g,r,a){
+  const sw=g.sw,sh=g.sh,x=r.x*sw,y=r.y*sh,rw=r.w*sw,rh=r.h*sh;
+  const w=Math.max(2,Math.min(384,Math.ceil(rw))),h=Math.max(2,Math.min(384,Math.ceil(rh)));
+  const fill=scratch('fill',w,h),tmp=scratch('fade',w,h),fc=fill.getContext('2d'),tc=tmp.getContext('2d');
+  const strip=Math.max(1,Math.min(5,rw*.025,rh*.025));
+  const sides=[];
+  if(x>=1)sides.push({rect:[Math.max(0,x-strip),y,Math.min(strip,x),rh],axis:'x',reverse:false});
+  if(x+rw<=sw-1)sides.push({rect:[x+rw,y,Math.min(strip,sw-x-rw),rh],axis:'x',reverse:true});
+  if(y>=1)sides.push({rect:[x,Math.max(0,y-strip),rw,Math.min(strip,y)],axis:'y',reverse:false});
+  if(y+rh<=sh-1)sides.push({rect:[x,y+rh,rw,Math.min(strip,sh-y-rh)],axis:'y',reverse:true});
+  if(!sides.length)return;
+  fc.clearRect(0,0,w,h);let drawn=0;
+  for(const side of sides){tc.globalCompositeOperation='source-over';tc.clearRect(0,0,w,h);
+   try{tc.drawImage(v,...side.rect,0,0,w,h);}catch{continue;}
+   if(drawn){const horizontal=side.axis==='x',gradient=tc.createLinearGradient(0,0,horizontal?w:0,horizontal?0:h);
+    gradient.addColorStop(0,side.reverse?'transparent':'#000');gradient.addColorStop(1,side.reverse?'#000':'transparent');
+    tc.globalCompositeOperation='destination-in';tc.fillStyle=gradient;tc.fillRect(0,0,w,h);tc.globalCompositeOperation='source-over';
+   }
+   fc.drawImage(tmp,0,0);drawn++;
   }
-  patch(c,v,g,r,target);
+  if(!drawn)return;
+  const old=bounds(g,a),m=mode();c.save();clipVideo(c,g);path(c,old,r.shape);c.clip();
+  c.translate(old.x+(m&1?old.w:0),old.y+(m&2?old.h:0));c.scale(m&1?-1:1,m&2?-1:1);if(m&4)c.filter='invert(1)';c.drawImage(fill,0,0,old.w,old.h);c.restore();
+ }
+ function drawRegions(c,v,g,plan){
+  // Repair all old footprints first. Then paint all protected regions, so a
+  // repair cannot erase a different region's final destination.
+  for(const p of plan){const {r,a,b}=p;p.text=isText(r)?globalThis.__vmTextMask?.prepare(v,g,r,mode()):null;
+   if(p.text?.ok){globalThis.__vmTextMask.paint(c,g,r,bounds(g,b),mode(),p.text,'repair');}
+   else if(!same(a,b))fillOld(c,v,g,r,a);
+  }
+  for(const {r,b,text} of plan){const target=bounds(g,b);if(text?.ok)globalThis.__vmTextMask.paint(c,g,r,target,mode(),text,'glyph');else patch(c,v,g,r,target);}
  }
  function draw(now){raf=0;regions=regions.filter(r=>r.video.isConnected);
   if(editor){if(!editor.v.isConnected||!host()){closeEditor(false);return;}layoutEditor();}
@@ -79,11 +103,11 @@
   const o=ensureOverlay();if(!o){stopOverlay();return;}
   const dpr=Math.min(devicePixelRatio||1,2),w=Math.ceil(innerWidth*dpr),h=Math.ceil(innerHeight*dpr);if(o.canvas.width!==w||o.canvas.height!==h){o.canvas.width=w;o.canvas.height=h;}
   const c=o.ctx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,innerWidth,innerHeight);
-  for(const v of new Set(regions.map(r=>r.video))){const g=geometry(v);if(!g||v.readyState<2)continue;for(const {r,a,b} of renderPlan(regions.filter(r=>r.video===v)).plan)drawPatch(c,r,g,a,b);}
+  for(const v of new Set(regions.map(r=>r.video))){const g=geometry(v);if(!g||v.readyState<2)continue;drawRegions(c,v,g,renderPlan(regions.filter(r=>r.video===v)).plan);}
  }
  function run(){if(!raf)raf=requestAnimationFrame(draw);}
  const ru=chrome.i18n.getUILanguage().startsWith('ru');const L=(r,e)=>ru?r:e;
- const UI={title:L('Редактор областей','Region editor'),manual:L('Вручную','Manual'),auto:L('Найти неподвижные','Find stable regions'),save:L('Сохранить и закрыть','Save & close'),cancel:L('Отмена','Cancel'),clear:L('Удалить все','Clear all'),rect:L('Прямоугольник','Rectangle'),ellipse:L('Эллипс','Ellipse'),rounded:L('Скруглённый','Rounded'),normal:L('Обычная область','Normal region'),dynamic:L('Меняющийся текст (β)','Changing text (β)'),follow:L('При отражении','Follow mirror'),fixed:L('На месте (обмен)','Original position (swap)'),custom:L('Своё место (обмен)','Custom position (swap)'),hint:L('Рисуй области; три списка рядом с номером меняют форму, позицию и режим текста. За рамку — перемещение, за маркеры — размер. Эффект виден после сохранения.','Draw regions; three menus beside each number set shape, placement and text mode. Drag the outline to move; drag handles to resize. Effects appear after saving.'),search:L('Ищу неподвижные границы…','Finding stable edges…'),empty:L('Ничего не найдено. Выдели вручную.','No regions found. Draw manually.'),overlap:L('Перекрывающиеся позиции: используется отражённая позиция.','Overlapping positions: using mirrored position.'),blocked:L('Плеер не разрешает читать кадры или видео остановлено.','Pixel readback blocked or video paused.')};
+ const UI={title:L('Редактор областей','Region editor'),manual:L('Вручную','Manual'),auto:L('Найти неподвижные','Find stable regions'),save:L('Сохранить и закрыть','Save & close'),cancel:L('Отмена','Cancel'),clear:L('Удалить все','Clear all'),rect:L('Прямоугольник','Rectangle'),ellipse:L('Эллипс','Ellipse'),rounded:L('Скруглённый','Rounded'),normal:L('Обычная область','Normal region'),dynamic:L('Меняющийся текст (β)','Changing text (β)'),follow:L('При отражении','Follow mirror'),fixed:L('На месте','Original position'),custom:L('Своё место','Custom position'),hint:L('Рисуй области; три списка рядом с номером меняют форму, позицию и режим текста. За рамку — перемещение, за маркеры — размер. Эффект виден после сохранения.','Draw regions; three menus beside each number set shape, placement and text mode. Drag the outline to move; drag handles to resize. Effects appear after saving.'),search:L('Ищу неподвижные границы…','Finding stable edges…'),empty:L('Ничего не найдено. Выдели вручную.','No regions found. Draw manually.'),overlap:L('Перекрывающиеся позиции: используется отражённая позиция.','Overlapping positions: using mirrored position.'),blocked:L('Плеер не разрешает читать кадры или видео остановлено.','Pixel readback blocked or video paused.')};
  const editorCSS=`:host{all:initial} *{box-sizing:border-box} .stage{position:absolute;inset:0;pointer-events:none;touch-action:none} .zone{position:absolute;pointer-events:auto;cursor:crosshair;touch-action:none} .panel{position:absolute;right:12px;top:12px;width:min(390px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:#151c24;color:#edf6f6;border:1px solid #40565b;border-radius:12px;box-shadow:0 10px 35px #0009;padding:14px;font:13px/1.45 system-ui;pointer-events:auto;touch-action:auto} .panel.left{left:12px;right:auto} h2{font-size:17px;margin:0 0 8px} p{margin:8px 0;color:#aabdc4} button,select{font:inherit;background:#25343e;color:#edf6f6;border:1px solid #48616a;border-radius:7px;padding:8px;cursor:pointer;min-width:0} button:disabled{opacity:.5;cursor:default} button:hover{border-color:#65e0bf} .row{display:flex;gap:6px;align-items:center;margin:7px 0} .row>*{flex:1} .save{background:#216e59;border-color:#65e0bf;font-weight:700;width:100%;margin-top:8px} .full{width:100%;margin:4px 0} .item{display:flex;gap:6px;align-items:center;padding:5px;border:1px solid #394a54;border-radius:7px;margin:5px 0;cursor:pointer}.item.active{border-color:#65e0bf;background:#233e3c}.item span{flex:1;min-width:24px}.item select{width:68px;flex:0 0 68px;padding:5px 3px;font-size:13px;margin:0}.item select:focus{outline:2px solid #65e0bf}.bulk{border-top:1px solid #394a54;padding-top:8px;margin-top:8px}.bulk .row{margin:4px 0}.bulk select{width:100%;font-size:12px;padding:5px}.bulk summary{cursor:pointer;color:#aabdc4}.list{max-height:42vh;overflow:auto;padding-right:2px}.legend{font-size:11px;color:#aabdc4;text-align:right;margin:4px 22px 4px 0}.item button{padding:4px 8px}.box{position:absolute;border:2px solid #65e0bf;background:#65e0bf20;pointer-events:auto;cursor:move;touch-action:none}.box.conflict{border-color:#f5ae63}.box.active{border-color:white;box-shadow:0 0 10px #65e0bf}.outline{position:absolute;inset:0;border:1px dashed #65e0bf;pointer-events:none}.label{position:absolute;top:2px;left:2px;background:#183c34;color:white;font: bold 12px system-ui;padding:2px 6px;border-radius:4px;pointer-events:none}.handle{position:absolute;width:13px;height:13px;background:#fff;border:2px solid #237d65;border-radius:3px;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none}.preview{position:absolute;border:2px dashed white;background:#65e0bf26;pointer-events:none}.hidden-guides .box:not(.active){border-color:transparent;background:transparent}.hidden-guides .box:not(.active) .label,.hidden-guides .box:not(.active) .outline{display:none}.hidden-guides .box:not(.active){pointer-events:none} label{display:block;color:#aabdc4;margin-top:8px}.mini{font-size:12px}.status{min-height:18px;color:#e5ca87} [hidden]{display:none!important}`;
  function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
  function openEditor(){
@@ -120,7 +144,7 @@
  }
  function textInfo(e){const r=selected(e);e.textMsg.hidden=!isText(r);e.maskPreview.hidden=true;if(e.textMsg.hidden)return;
   const g=geometry(e.v);if(!g)return;const result=globalThis.__vmTextMask?.inspect(e.v,g,r);if(result?.glyph&&!result.error){e.maskPreview.width=result.w;e.maskPreview.height=result.h;e.maskPreview.getContext('2d').putImageData(new ImageData(result.glyph,result.w,result.h),0,0);e.maskPreview.hidden=false;}
-  e.textMsg.textContent=result?.error==='READ_BLOCKED'?L('Плеер запрещает чтение пикселей. Маска недоступна.','Pixel readback blocked. Text mask unavailable.'):result?.error==='TEXT_COMPLEX'?L('Слишком много деталей. Уменьши область.','Too much detail. Select a smaller area.'):result?.error==='NO_TEXT'?L('Контрастный текст не найден. Уточни границы области.','No contrast text found. Try a tighter selection.'):result?L('Маска: ','Mask: ')+(result.coverage*100).toFixed(1)+'% '+L('пикселей. Это не OCR.','of pixels. Not OCR.'):'';
+  e.textMsg.textContent=result?.error==='READ_BLOCKED'?L('Плеер запрещает чтение пикселей. Будет показана обычная область.','Pixel readback blocked. Falling back to a normal region.'):result?.error==='TEXT_COMPLEX'?L('Слишком много деталей. Будет показана обычная область. Уменьши выделение.','Too much detail. Falling back to a normal region. Select a smaller area.'):result?.error==='NO_TEXT'?L('Контрастный текст не найден. Будет показана обычная область.','No contrast text found. Falling back to a normal region.'):result?L('Маска: ','Mask: ')+(result.coverage*100).toFixed(1)+'% '+L('пикселей. Это не OCR.','of pixels. Not OCR.'):'';
  }
  function setProperty(r,key,value){
   if(key==='shape'&&shapes.includes(value))r.shape=value;
